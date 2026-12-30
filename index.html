@@ -616,7 +616,7 @@
       }
     }
   </style>
-</head>
+<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
 <body>
 
   <!-- VIEW 1: LOGIN SCREEN (SELECT USER + 4-DIGIT PIN) -->
@@ -703,6 +703,9 @@
       <div class="nav-inner">
         <button type="button" class="nav-tab active" data-tab="inventory" onclick="switchTab('inventory')">
           รายการสต็อกสินค้า
+        </button>
+        <button type="button" id="tabBtnAttendance" class="nav-tab" data-tab="attendance" onclick="switchTab('attendance')">
+          ลงเวลาทำงาน
         </button>
         <button type="button" id="tabBtnLogs" class="nav-tab hidden" data-tab="logs" onclick="switchTab('logs')">
           ประวัติการเคลื่อนไหวทั้งหมด (Log)
@@ -796,6 +799,101 @@
                 </tr>
               </thead>
               <tbody id="inventoryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ATTENDANCE (STAFF & OWNER) -->
+      <section id="sectionAttendance" class="hidden">
+        <div class="card">
+          <div class="toolbar" style="margin-bottom: 12px;">
+            <div>
+              <h2 style="margin: 0; font-size: 18px;" id="attendanceFormTitle">ลงเวลาทำงานประจำวัน</h2>
+              <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--muted);" id="attendanceFormSubtitle">
+                เลือกเวลาเริ่มงานและเวลาเลิกงาน (ทุก 5 นาที ตั้งแต่ 09:00 – 23:00 น.) แก้ไขได้เฉพาะภายในวันนั้น
+              </p>
+            </div>
+          </div>
+
+          <form id="attendanceForm" onsubmit="handleSaveAttendance(event)" style="padding: 16px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius-sm);">
+            <input type="hidden" id="editAttendanceId" value="">
+            <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;">
+              <div class="field hidden" id="attendanceStaffField" style="min-width: 200px; flex: 1;">
+                <label for="attendanceStaffSelect">เจ้าหน้าที่ / ผู้ปฏิบัติงาน (สำหรับ Admin)</label>
+                <select id="attendanceStaffSelect" onchange="onAttendanceDateOrStaffChange()"></select>
+              </div>
+
+              <div class="field" style="min-width: 160px;">
+                <label for="attendanceDateInput">วันที่ทำงาน</label>
+                <input type="date" id="attendanceDateInput" required onchange="onAttendanceDateOrStaffChange()">
+              </div>
+
+              <div class="field" style="min-width: 145px;">
+                <label for="attendanceStartSelect">เวลาเริ่มงาน</label>
+                <select id="attendanceStartSelect" onchange="updateAttendanceDurationPreview()"></select>
+              </div>
+
+              <div class="field" style="min-width: 145px;">
+                <label for="attendanceEndSelect">เวลาเลิกงาน</label>
+                <select id="attendanceEndSelect" onchange="updateAttendanceDurationPreview()"></select>
+              </div>
+
+              <div class="field" style="min-width: 170px;">
+                <label>รวมเวลาทำงาน</label>
+                <div id="attendanceDurationPreview" style="min-height: 38px; display: flex; align-items: center; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-weight: 700; color: var(--brand-hover); font-size: 14px;">
+                  -
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <button type="submit" class="btn btn-primary" id="attendanceSaveBtn">บันทึกเวลาทำงาน</button>
+                <button type="button" class="btn btn-secondary hidden" id="attendanceCancelEditBtn" onclick="resetAttendanceForm()">ยกเลิกแก้ไข</button>
+              </div>
+            </div>
+            <div id="attendanceFormError" class="error-msg"></div>
+            <div id="attendanceFormNotice" style="display: none; margin-top: 10px; font-size: 13px; color: var(--success); font-weight: 600;"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <div>
+              <h2 style="margin: 0; font-size: 18px;">ประวัติการลงเวลาทำงาน</h2>
+              <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--muted);" id="attendanceHistorySubtitle">
+                แสดงเฉพาะประวัติการลงเวลาของคุณ
+              </p>
+            </div>
+            <div class="filters-group" style="justify-content: flex-end; flex: 0 1 auto;">
+              <div class="field">
+                <label for="attendanceMonthFilter">เดือน</label>
+                <input type="month" id="attendanceMonthFilter" onchange="renderAttendance()">
+              </div>
+              <div class="field hidden" id="attendanceStaffFilterWrap">
+                <label for="attendanceStaffFilter">กรองตามเจ้าหน้าที่</label>
+                <select id="attendanceStaffFilter" onchange="renderAttendance()">
+                  <option value="ALL">แสดงทุกคน</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="attendanceMonthlySummaryBox" class="alert-strip" style="margin-bottom: 16px;"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>วันที่ทำงาน</th>
+                  <th id="attendanceColStaffHeader" class="hidden">ชื่อเจ้าหน้าที่</th>
+                  <th>เวลาเริ่มงาน</th>
+                  <th>เวลาเลิกงาน</th>
+                  <th>รวมเวลาทำงาน</th>
+                  <th>บันทึกล่าสุด</th>
+                  <th style="text-align: right;">การจัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -946,7 +1044,10 @@
               <br>- <em>ผู้ที่มีสิทธิ์เข้าถึง (Who has access):</em> เลือก <strong>ทุกคน (Anyone)</strong> เพื่อให้เว็บแอปส่งข้อมูลเข้า-ออกได้ทันที
             </li>
             <li>
-              <strong>ขั้นตอนที่ 6:</strong> กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy)</strong> (กดอนุญาตสิทธิ์ Access ของบัญชี Google ตามหน้าจอ) แล้วคัดลอก <strong>Web App URL</strong> ที่ลงท้ายด้วย <code>/exec</code> มาวางในช่องด้านบนของหน้านี้แล้วกดบันทึก ระบบจะสร้างแผ่นงาน <code>Items</code>, <code>Logs</code>, <code>Users</code>, และ <code>Settings</code> ใน Google Sheets ให้อัตโนมัติทันที
+              <strong>ขั้นตอนที่ 6:</strong> กดปุ่ม <strong>ทำให้ใช้งานได้ (Deploy)</strong> (กดอนุญาตสิทธิ์ Access ของบัญชี Google ตามหน้าจอ) แล้วคัดลอก <strong>Web App URL</strong> ที่ลงท้ายด้วย <code>/exec</code> มาวางในช่องด้านบนของหน้านี้แล้วกดบันทึก ระบบจะสร้างแผ่นงาน <code>Items</code>, <code>Logs</code>, <code>Users</code>, <code>Attendance</code>, และ <code>Settings</code> ใน Google Sheets ให้อัตโนมัติทันที
+            </li>
+            <li>
+              <strong>ขั้นตอนที่ 7 (ตั้งเวลาส่งไฟล์ Excel สรุปเวลาทำงานทุกสิ้นเดือน 22:00 น.):</strong> ในหน้าต่าง Apps Script ด้านบน ให้เลือกฟังก์ชัน <code>setupMonthlyTrigger</code> แล้วกดปุ่ม <strong>เรียกใช้ (Run)</strong> เพียงครั้งเดียว (และกดอนุญาตสิทธิ์หากระบบถาม) ระบบจะตั้งเวลาอัตโนมัติให้ส่งไฟล์ Excel สรุปเวลาทำงานของเจ้าหน้าที่ทุกคนไปยังอีเมล <code>lengknapp@gmail.com</code> ทุกวันสุดท้ายของเดือน เวลา 22:00 น. ครับ
             </li>
           </ol>
 
@@ -957,8 +1058,8 @@
             </button>
           </div>
           <pre class="code-box" id="appsScriptCodeBlock">/**
- * ระบบจัดการสต็อกสินค้า - คลินิกหมอดุสิต
- * Google Apps Script Backend สำหรับเชื่อมต่อกับ Google Sheets และส่งอีเมลแจ้งเตือน Admin (lengknapp@gmail.com)
+ * ระบบจัดการสต็อกสินค้า &amp; ลงเวลาทำงาน - คลินิกหมอดุสิต
+ * Google Apps Script Backend สำหรับเชื่อมต่อกับ Google Sheets และส่งอีเมลแจ้งเตือน/สรุป Excel (lengknapp@gmail.com)
  */
 
 const ADMIN_EMAIL = 'lengknapp@gmail.com';
@@ -976,6 +1077,10 @@ function setupSheets() {
   if (!ss.getSheetByName('Users')) {
     const s = ss.insertSheet('Users');
     s.appendRow(['email', 'name', 'role', 'pin']);
+  }
+  if (!ss.getSheetByName('Attendance')) {
+    const s = ss.insertSheet('Attendance');
+    s.appendRow(['id', 'date', 'userEmail', 'userName', 'startTime', 'endTime', 'totalMinutes', 'updatedAt']);
   }
   if (!ss.getSheetByName('Settings')) {
     const s = ss.insertSheet('Settings');
@@ -998,6 +1103,11 @@ function handlePayloadAction(payload) {
     overwriteSheet(ss.getSheetByName('Users'),
       ['email', 'name', 'role', 'pin'],
       payload.users || []);
+    if (Array.isArray(payload.attendance)) {
+      overwriteSheet(ss.getSheetByName('Attendance'),
+        ['id', 'date', 'userEmail', 'userName', 'startTime', 'endTime', 'totalMinutes', 'updatedAt'],
+        payload.attendance);
+    }
     overwriteSheet(ss.getSheetByName('Settings'),
       ['key', 'value'],
       [{ key: 'expiryAlertDays', value: String(payload.expiryAlertDays || 90) }]);
@@ -1025,6 +1135,7 @@ function doGet(e) {
     items: getRowsAsObjects(ss.getSheetByName('Items')),
     logs: getRowsAsObjects(ss.getSheetByName('Logs')),
     users: getRowsAsObjects(ss.getSheetByName('Users')),
+    attendance: getRowsAsObjects(ss.getSheetByName('Attendance')),
     settings: getRowsAsObjects(ss.getSheetByName('Settings'))
   };
   const responseObj = { status: 'ok', data: data };
@@ -1066,6 +1177,7 @@ function doPost(e) {
 }
 
 function getRowsAsObjects(sheet) {
+  if (!sheet) return [];
   const values = sheet.getDataRange().getValues();
   if (values.length <= 1) return [];
   const headers = values[0];
@@ -1077,12 +1189,107 @@ function getRowsAsObjects(sheet) {
 }
 
 function overwriteSheet(sheet, headers, records) {
+  if (!sheet) return;
   sheet.clearContents();
   sheet.appendRow(headers);
   if (records.length > 0) {
     const rows = records.map(rec => headers.map(h => rec[h] !== undefined ? rec[h] : ''));
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   }
+}
+
+/**
+ * เรียกใช้ฟังก์ชันนี้ 1 ครั้งเพื่อตั้งเวลาส่งอีเมลไฟล์ Excel สรุปเวลาทำงานทุกวันสิ้นเดือน เวลา 22:00 น.
+ */
+function setupMonthlyTrigger() {
+  const triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(t => {
+    if (t.getHandlerFunction() === 'sendMonthlyAttendanceExcel') {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  ScriptApp.newTrigger('sendMonthlyAttendanceExcel')
+    .timeBased()
+    .everyDays(1)
+    .atHour(22)
+    .create();
+}
+
+function formatMinutesThai(mins) {
+  const total = Math.max(0, Number(mins) || 0);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h + ' ชั่วโมง ' + m + ' นาที';
+}
+
+/**
+ * ทำงานทุกวันเวลา 22:00 น. และส่งไฟล์ Excel (.xlsx) เมื่อตรงกับวันสุดท้ายของเดือน
+ */
+function sendMonthlyAttendanceExcel(forceSend) {
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const isLastDayOfMonth = tomorrow.getDate() === 1;
+  if (!isLastDayOfMonth && forceSend !== true) return;
+
+  setupSheets();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = getRowsAsObjects(ss.getSheetByName('Attendance'));
+  const monthPrefix = Utilities.formatDate(now, Session.getScriptTimeZone() || 'Asia/Bangkok', 'yyyy-MM');
+  const monthRows = rows.filter(r => String(r.date || '').slice(0, 7) === monthPrefix);
+
+  const summaryMap = {};
+  monthRows.forEach(r => {
+    const key = String(r.userEmail || r.userName || 'ไม่ระบุ');
+    if (!summaryMap[key]) {
+      summaryMap[key] = { name: r.userName || key, email: r.userEmail || '', days: 0, totalMinutes: 0 };
+    }
+    summaryMap[key].days += 1;
+    summaryMap[key].totalMinutes += Number(r.totalMinutes) || 0;
+  });
+
+  const tempSs = SpreadsheetApp.create('สรุปเวลาทำงาน_คลินิกหมอดุสิต_' + monthPrefix);
+  const summarySheet = tempSs.getActiveSheet();
+  summarySheet.setName('สรุปรายบุคคล');
+  summarySheet.appendRow(['ชื่อเจ้าหน้าที่', 'อีเมล', 'จำนวนวันที่ทำงาน (วัน)', 'รวมเวลาทำงานทั้งหมด']);
+  Object.keys(summaryMap).forEach(k => {
+    const s = summaryMap[k];
+    summarySheet.appendRow([s.name, s.email, s.days, formatMinutesThai(s.totalMinutes)]);
+  });
+  if (Object.keys(summaryMap).length === 0) {
+    summarySheet.appendRow(['ไม่มีข้อมูลการลงเวลาในเดือนนี้', '', 0, '0 ชั่วโมง 0 นาที']);
+  }
+
+  const detailSheet = tempSs.insertSheet('รายละเอียดรายวัน');
+  detailSheet.appendRow(['วันที่ทำงาน', 'ชื่อเจ้าหน้าที่', 'เวลาเริ่มงาน', 'เวลาเลิกงาน', 'รวมเวลาทำงาน']);
+  monthRows
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .forEach(r => {
+      detailSheet.appendRow([
+        String(r.date || '').slice(0, 10),
+        r.userName || '',
+        r.startTime || '',
+        r.endTime || '',
+        r.endTime ? formatMinutesThai(r.totalMinutes) : 'ยังไม่ลงเวลาเลิกงาน'
+      ]);
+    });
+
+  SpreadsheetApp.flush();
+  const fileId = tempSs.getId();
+  const url = 'https://docs.google.com/spreadsheets/d/' + fileId + '/export?format=xlsx';
+  const token = ScriptApp.getOAuthToken();
+  const response = UrlFetchApp.fetch(url, {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  const excelBlob = response.getBlob().setName('สรุปเวลาทำงาน_คลินิกหมอดุสิต_' + monthPrefix + '.xlsx');
+
+  MailApp.sendEmail({
+    to: ADMIN_EMAIL,
+    subject: '[คลินิกหมอดุสิต] สรุปเวลาทำงานเจ้าหน้าที่ประจำเดือน ' + monthPrefix,
+    body: 'เรียน คุณหมอดุสิต\n\nแนบไฟล์ Excel สรุปตารางวันที่ทำงานและเวลารวม (ชั่วโมง นาที) ของเจ้าหน้าที่คลินิกหมอดุสิต ประจำเดือน ' + monthPrefix + ' มาพร้อมอีเมลฉบับนี้ครับ',
+    attachments: [excelBlob]
+  });
+
+  DriveApp.getFileById(fileId).setTrashed(true);
 }</pre>
         </div>
       </section>
@@ -1187,6 +1394,7 @@ function overwriteSheet(sheet, headers, records) {
     const state = {
       items: [],
       logs: [],
+      attendance: [],
       users: [
         { email: 'lengknapp@gmail.com', name: 'หมอดุสิต (เจ้าของคลินิก)', role: 'OWNER', pin: '1234' },
         { email: 'staff.clinic@gmail.com', name: 'เจ้าหน้าที่คลินิก', role: 'STAFF', pin: '1234' }
@@ -1245,6 +1453,7 @@ function overwriteSheet(sheet, headers, records) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.items)) state.items = parsed.items;
           if (Array.isArray(parsed.logs)) state.logs = parsed.logs;
+          if (Array.isArray(parsed.attendance)) state.attendance = parsed.attendance;
           if (Array.isArray(parsed.users) && parsed.users.length > 0) state.users = parsed.users;
           if (Array.isArray(parsed.pinResetRequests)) state.pinResetRequests = parsed.pinResetRequests;
           if (Array.isArray(parsed.emailAlerts)) state.emailAlerts = parsed.emailAlerts;
@@ -1262,6 +1471,7 @@ function overwriteSheet(sheet, headers, records) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           items: state.items,
           logs: state.logs,
+          attendance: state.attendance,
           users: state.users,
           pinResetRequests: state.pinResetRequests,
           emailAlerts: state.emailAlerts,
@@ -1522,7 +1732,7 @@ function overwriteSheet(sheet, headers, records) {
 
     function switchTab(tabName) {
       const isOwner = state.currentUser && state.currentUser.role === 'OWNER';
-      if (!isOwner && tabName !== 'inventory') {
+      if (!isOwner && tabName !== 'inventory' && tabName !== 'attendance') {
         tabName = 'inventory';
       }
       state.activeTab = tabName;
@@ -1532,9 +1742,14 @@ function overwriteSheet(sheet, headers, records) {
       });
 
       document.getElementById('sectionInventory').classList.toggle('hidden', tabName !== 'inventory');
+      document.getElementById('sectionAttendance').classList.toggle('hidden', tabName !== 'attendance');
       document.getElementById('sectionLogs').classList.toggle('hidden', tabName !== 'logs');
       document.getElementById('sectionUsers').classList.toggle('hidden', tabName !== 'users');
       document.getElementById('sectionSheets').classList.toggle('hidden', tabName !== 'sheets');
+
+      if (tabName === 'attendance') {
+        initAttendanceView();
+      }
     }
 
     function updateExpiryAlertDays(val) {
@@ -2252,9 +2467,14 @@ function overwriteSheet(sheet, headers, records) {
       let pulledItems = Array.isArray(data.items) ? data.items : [];
       let pulledLogs = Array.isArray(data.logs) ? data.logs : [];
       let pulledUsers = Array.isArray(data.users) ? data.users : [];
+      let pulledAttendance = Array.isArray(data.attendance) ? data.attendance : [];
       let pulledSettings = Array.isArray(data.settings) ? data.settings : [];
 
-      const isSheetCompletelyEmpty = pulledItems.length === 0 && pulledLogs.length === 0 && pulledUsers.length === 0;
+      const isSheetCompletelyEmpty =
+        pulledItems.length === 0 &&
+        pulledLogs.length === 0 &&
+        pulledUsers.length === 0 &&
+        pulledAttendance.length === 0;
 
       if (!isSheetCompletelyEmpty) {
         state.items = pulledItems.map(it => ({
@@ -2269,6 +2489,16 @@ function overwriteSheet(sheet, headers, records) {
           lastCutAt: String(it.lastCutAt || '')
         }));
         state.logs = pulledLogs;
+        state.attendance = pulledAttendance.map(a => ({
+          id: String(a.id || ('ATT-' + Date.now() + '-' + Math.floor(Math.random() * 1000))),
+          date: a.date ? String(a.date).slice(0, 10) : '',
+          userEmail: String(a.userEmail || '').trim(),
+          userName: String(a.userName || ''),
+          startTime: String(a.startTime || ''),
+          endTime: String(a.endTime || ''),
+          totalMinutes: Number(a.totalMinutes) || 0,
+          updatedAt: String(a.updatedAt || '')
+        })).filter(a => a.date);
         if (pulledUsers.length > 0) {
           state.users = pulledUsers;
           normalizeUsers();
@@ -2413,6 +2643,7 @@ function overwriteSheet(sheet, headers, records) {
         items: state.items,
         logs: state.logs,
         users: state.users,
+        attendance: state.attendance,
         expiryAlertDays: state.expiryAlertDays
       });
     }
@@ -2437,8 +2668,405 @@ function overwriteSheet(sheet, headers, records) {
         .replace(/'/g, '&#39;');
     }
 
+    // ==================== TIME ATTENDANCE ====================
+    function getLocalDateString(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getLocalMonthString(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function timeStringToMinutes(hhmm) {
+      if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function formatDurationThai(totalMinutes) {
+      const mins = Math.max(0, Number(totalMinutes) || 0);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h} ชั่วโมง ${m} นาที`;
+    }
+
+    function populateAttendanceTimeOptions() {
+      const startSel = document.getElementById('attendanceStartSelect');
+      const endSel = document.getElementById('attendanceEndSelect');
+      if (!startSel || !endSel) return;
+      if (startSel.options.length > 1 && endSel.options.length > 1) return;
+
+      const options = ['<option value="">-- เลือกเวลา --</option>'];
+      for (let total = 9 * 60; total <= 23 * 60; total += 5) {
+        const hh = String(Math.floor(total / 60)).padStart(2, '0');
+        const mm = String(total % 60).padStart(2, '0');
+        const label = `${hh}:${mm}`;
+        options.push(`<option value="${label}">${label} น.</option>`);
+      }
+      const html = options.join('');
+      startSel.innerHTML = html;
+      endSel.innerHTML = html;
+    }
+
+    function populateAttendanceStaffSelects() {
+      const staffSel = document.getElementById('attendanceStaffSelect');
+      const filterSel = document.getElementById('attendanceStaffFilter');
+      if (!staffSel || !filterSel) return;
+
+      const prevStaff = staffSel.value;
+      const prevFilter = filterSel.value;
+
+      staffSel.innerHTML = state.users.map(u =>
+        `<option value="${escapeHtml(u.email)}">${escapeHtml(u.name)}</option>`
+      ).join('');
+      if (prevStaff && state.users.some(u => u.email.toLowerCase() === prevStaff.toLowerCase())) {
+        staffSel.value = prevStaff;
+      } else if (state.currentUser) {
+        staffSel.value = state.currentUser.email;
+      }
+
+      filterSel.innerHTML = '<option value="ALL">แสดงทุกคน</option>' + state.users.map(u =>
+        `<option value="${escapeHtml(u.email)}">${escapeHtml(u.name)}</option>`
+      ).join('');
+      if (prevFilter && (prevFilter === 'ALL' || state.users.some(u => u.email.toLowerCase() === prevFilter.toLowerCase()))) {
+        filterSel.value = prevFilter;
+      }
+    }
+
+    function initAttendanceView() {
+      if (!state.currentUser) return;
+      const isOwner = state.currentUser.role === 'OWNER';
+      const todayStr = getLocalDateString();
+
+      populateAttendanceTimeOptions();
+      populateAttendanceStaffSelects();
+
+      // Permissions & visibility
+      document.getElementById('attendanceStaffField').classList.toggle('hidden', !isOwner);
+      document.getElementById('attendanceStaffFilterWrap').classList.toggle('hidden', !isOwner);
+      document.getElementById('attendanceColStaffHeader').classList.toggle('hidden', !isOwner);
+
+      const dateInput = document.getElementById('attendanceDateInput');
+      dateInput.disabled = !isOwner;
+      if (!dateInput.value || !isOwner) {
+        dateInput.value = todayStr;
+      }
+
+      const monthInput = document.getElementById('attendanceMonthFilter');
+      if (!monthInput.value) {
+        monthInput.value = getLocalMonthString();
+      }
+
+      document.getElementById('attendanceFormSubtitle').textContent = isOwner
+        ? 'สิทธิ์ Admin: เลือกเจ้าหน้าที่และแก้ไขวันที่หรือเวลาทำงานได้ทุกวัน (เวลาทุก 5 นาที ตั้งแต่ 09:00 – 23:00 น.)'
+        : 'เลือกเวลาเริ่มงานและเวลาเลิกงาน (ทุก 5 นาที ตั้งแต่ 09:00 – 23:00 น.) แก้ไขได้เฉพาะภายในวันนั้น';
+
+      document.getElementById('attendanceHistorySubtitle').textContent = isOwner
+        ? 'แสดงประวัติการลงเวลาของเจ้าหน้าที่ทั้งหมด (แก้ไขและลบรายการได้)'
+        : 'แสดงเฉพาะประวัติการลงเวลาของคุณ';
+
+      document.getElementById('editAttendanceId').value = '';
+      document.getElementById('attendanceCancelEditBtn').classList.add('hidden');
+      document.getElementById('attendanceFormError').style.display = 'none';
+      document.getElementById('attendanceFormNotice').style.display = 'none';
+
+      onAttendanceDateOrStaffChange();
+      renderAttendance();
+    }
+
+    function onAttendanceDateOrStaffChange() {
+      if (!state.currentUser) return;
+      const isOwner = state.currentUser.role === 'OWNER';
+      const dateStr = document.getElementById('attendanceDateInput').value || getLocalDateString();
+      const targetEmail = isOwner
+        ? (document.getElementById('attendanceStaffSelect').value || state.currentUser.email)
+        : state.currentUser.email;
+
+      const existing = state.attendance.find(a =>
+        a.date === dateStr && a.userEmail.toLowerCase() === targetEmail.toLowerCase()
+      );
+
+      document.getElementById('editAttendanceId').value = existing ? existing.id : '';
+      document.getElementById('attendanceStartSelect').value = existing ? (existing.startTime || '') : '';
+      document.getElementById('attendanceEndSelect').value = existing ? (existing.endTime || '') : '';
+      document.getElementById('attendanceSaveBtn').textContent = existing ? 'อัปเดตเวลาทำงาน' : 'บันทึกเวลาทำงาน';
+      updateAttendanceDurationPreview();
+    }
+
+    function updateAttendanceDurationPreview() {
+      const startStr = document.getElementById('attendanceStartSelect').value;
+      const endStr = document.getElementById('attendanceEndSelect').value;
+      const previewEl = document.getElementById('attendanceDurationPreview');
+
+      if (!startStr || !endStr) {
+        previewEl.textContent = startStr ? 'รอลงเวลาเลิกงาน' : '-';
+        previewEl.style.color = 'var(--muted)';
+        return;
+      }
+
+      const startMins = timeStringToMinutes(startStr);
+      const endMins = timeStringToMinutes(endStr);
+      if (endMins <= startMins) {
+        previewEl.textContent = 'เวลาเลิกงานต้องมากกว่าเวลาเริ่มงาน';
+        previewEl.style.color = 'var(--danger)';
+        return;
+      }
+
+      previewEl.textContent = formatDurationThai(endMins - startMins);
+      previewEl.style.color = 'var(--brand-hover)';
+    }
+
+    function resetAttendanceForm() {
+      if (!state.currentUser) return;
+      const isOwner = state.currentUser.role === 'OWNER';
+      document.getElementById('editAttendanceId').value = '';
+      document.getElementById('attendanceDateInput').value = getLocalDateString();
+      if (isOwner) {
+        document.getElementById('attendanceStaffSelect').value = state.currentUser.email;
+      }
+      document.getElementById('attendanceCancelEditBtn').classList.add('hidden');
+      document.getElementById('attendanceFormError').style.display = 'none';
+      document.getElementById('attendanceFormNotice').style.display = 'none';
+      onAttendanceDateOrStaffChange();
+    }
+
+    function handleSaveAttendance(e) {
+      e.preventDefault();
+      if (!state.currentUser) return;
+
+      const isOwner = state.currentUser.role === 'OWNER';
+      const todayStr = getLocalDateString();
+      const errEl = document.getElementById('attendanceFormError');
+      const noticeEl = document.getElementById('attendanceFormNotice');
+      errEl.style.display = 'none';
+      noticeEl.style.display = 'none';
+
+      const dateStr = isOwner
+        ? (document.getElementById('attendanceDateInput').value || todayStr)
+        : todayStr;
+
+      const targetEmail = isOwner
+        ? (document.getElementById('attendanceStaffSelect').value || state.currentUser.email)
+        : state.currentUser.email;
+      const targetUser = state.users.find(u => u.email.toLowerCase() === targetEmail.toLowerCase()) || state.currentUser;
+
+      const startTime = document.getElementById('attendanceStartSelect').value;
+      const endTime = document.getElementById('attendanceEndSelect').value;
+
+      if (!startTime) {
+        errEl.textContent = 'กรุณาเลือกเวลาเริ่มงาน';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      const startMins = timeStringToMinutes(startTime);
+      let totalMinutes = 0;
+      if (endTime) {
+        const endMins = timeStringToMinutes(endTime);
+        if (endMins <= startMins) {
+          errEl.textContent = 'เวลาเลิกงานต้องมากกว่าเวลาเริ่มงาน';
+          errEl.style.display = 'block';
+          return;
+        }
+        totalMinutes = endMins - startMins;
+      }
+
+      const editId = document.getElementById('editAttendanceId').value;
+      const nowIso = new Date().toISOString();
+
+      let targetRecord = editId
+        ? state.attendance.find(a => a.id === editId)
+        : state.attendance.find(a => a.date === dateStr && a.userEmail.toLowerCase() === targetUser.email.toLowerCase());
+
+      if (targetRecord) {
+        if (!isOwner && (targetRecord.date !== todayStr || targetRecord.userEmail.toLowerCase() !== state.currentUser.email.toLowerCase())) {
+          errEl.textContent = 'เจ้าหน้าที่สามารถแก้ไขได้เฉพาะเวลาทำงานของตนเองภายในวันนั้นเท่านั้น';
+          errEl.style.display = 'block';
+          return;
+        }
+        targetRecord.date = dateStr;
+        targetRecord.userEmail = targetUser.email;
+        targetRecord.userName = targetUser.name;
+        targetRecord.startTime = startTime;
+        targetRecord.endTime = endTime;
+        targetRecord.totalMinutes = totalMinutes;
+        targetRecord.updatedAt = nowIso;
+      } else {
+        state.attendance.unshift({
+          id: 'ATT-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          date: dateStr,
+          userEmail: targetUser.email,
+          userName: targetUser.name,
+          startTime: startTime,
+          endTime: endTime,
+          totalMinutes: totalMinutes,
+          updatedAt: nowIso
+        });
+      }
+
+      saveState();
+      document.getElementById('attendanceCancelEditBtn').classList.add('hidden');
+      noticeEl.textContent = endTime
+        ? `บันทึกเวลาทำงานวันที่ ${formatDateOnlyThai(dateStr)} (${startTime} – ${endTime} น. | ${formatDurationThai(totalMinutes)}) เรียบร้อยแล้ว`
+        : `บันทึกเวลาเริ่มงานวันที่ ${formatDateOnlyThai(dateStr)} (${startTime} น.) เรียบร้อยแล้ว`;
+      noticeEl.style.display = 'block';
+
+      onAttendanceDateOrStaffChange();
+      renderAttendance();
+    }
+
+    function editAttendanceRecord(id) {
+      if (!state.currentUser) return;
+      const isOwner = state.currentUser.role === 'OWNER';
+      const todayStr = getLocalDateString();
+      const rec = state.attendance.find(a => a.id === id);
+      if (!rec) return;
+
+      if (!isOwner && (rec.date !== todayStr || rec.userEmail.toLowerCase() !== state.currentUser.email.toLowerCase())) {
+        return;
+      }
+
+      document.getElementById('editAttendanceId').value = rec.id;
+      document.getElementById('attendanceDateInput').value = rec.date;
+      if (isOwner) {
+        document.getElementById('attendanceStaffSelect').value = rec.userEmail;
+      }
+      document.getElementById('attendanceStartSelect').value = rec.startTime || '';
+      document.getElementById('attendanceEndSelect').value = rec.endTime || '';
+      document.getElementById('attendanceSaveBtn').textContent = 'อัปเดตเวลาทำงาน';
+      document.getElementById('attendanceCancelEditBtn').classList.remove('hidden');
+      document.getElementById('attendanceFormError').style.display = 'none';
+      document.getElementById('attendanceFormNotice').style.display = 'none';
+      updateAttendanceDurationPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteAttendanceRecord(id) {
+      if (!state.currentUser || state.currentUser.role !== 'OWNER') return;
+      state.attendance = state.attendance.filter(a => a.id !== id);
+      saveState();
+      if (document.getElementById('editAttendanceId').value === id) {
+        resetAttendanceForm();
+      }
+      renderAttendance();
+    }
+
+    function renderAttendance() {
+      if (!state.currentUser) return;
+      const tbody = document.getElementById('attendanceTableBody');
+      const summaryBox = document.getElementById('attendanceMonthlySummaryBox');
+      if (!tbody || !summaryBox) return;
+
+      const isOwner = state.currentUser.role === 'OWNER';
+      const todayStr = getLocalDateString();
+      const monthFilter = document.getElementById('attendanceMonthFilter').value || getLocalMonthString();
+      const staffFilter = isOwner ? (document.getElementById('attendanceStaffFilter').value || 'ALL') : state.currentUser.email;
+
+      const filtered = state.attendance
+        .filter(a => {
+          if (monthFilter && !String(a.date).startsWith(monthFilter)) return false;
+          if (!isOwner) {
+            return String(a.userEmail).toLowerCase() === state.currentUser.email.toLowerCase();
+          }
+          if (staffFilter !== 'ALL') {
+            return String(a.userEmail).toLowerCase() === staffFilter.toLowerCase();
+          }
+          return true;
+        })
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+      // Monthly Summary Strip
+      if (!isOwner) {
+        const totalMins = filtered.reduce((sum, r) => sum + (Number(r.totalMinutes) || 0), 0);
+        summaryBox.innerHTML = `
+          <div style="font-size: 13.5px;">
+            <strong>สรุปเวลาทำงานของคุณประจำเดือน ${escapeHtml(monthFilter)}:</strong>
+            ทำงาน <strong>${filtered.length}</strong> วัน | เวลารวม <strong>${escapeHtml(formatDurationThai(totalMins))}</strong>
+          </div>
+        `;
+      } else {
+        const perStaff = {};
+        filtered.forEach(r => {
+          const key = r.userEmail || r.userName;
+          if (!perStaff[key]) {
+            perStaff[key] = { name: r.userName || key, days: 0, mins: 0 };
+          }
+          perStaff[key].days += 1;
+          perStaff[key].mins += (Number(r.totalMinutes) || 0);
+        });
+        const entries = Object.values(perStaff);
+        if (entries.length === 0) {
+          summaryBox.innerHTML = `<div style="font-size: 13.5px; color: var(--muted);">ยังไม่มีข้อมูลการลงเวลาในเดือน ${escapeHtml(monthFilter)}</div>`;
+        } else {
+          summaryBox.innerHTML = `
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%;">
+              <strong style="font-size: 13px; color: var(--ink-secondary);">สรุปประจำเดือน ${escapeHtml(monthFilter)}:</strong>
+              ${entries.map(s => `
+                <span class="status-pill status-ok">
+                  ${escapeHtml(s.name)}: ${s.days} วัน (${escapeHtml(formatDurationThai(s.mins))})
+                </span>
+              `).join('')}
+            </div>
+          `;
+        }
+      }
+
+      const colSpan = isOwner ? 7 : 6;
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${colSpan}">
+              <div class="empty-state">
+                <h3>ยังไม่มีประวัติการลงเวลาทำงาน</h3>
+                <p>เลือกเวลาเริ่มงานและเวลาเลิกงานจากแบบฟอร์มด้านบนแล้วกด "บันทึกเวลาทำงาน"</p>
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(rec => {
+        const canEdit = isOwner || (rec.date === todayStr && String(rec.userEmail).toLowerCase() === state.currentUser.email.toLowerCase());
+        const durationHtml = rec.endTime
+          ? `<span style="font-weight: 700; color: var(--brand-hover);">${escapeHtml(formatDurationThai(rec.totalMinutes))}</span>`
+          : `<span class="status-pill status-exp">ยังไม่ลงเวลาเลิกงาน</span>`;
+
+        const staffCell = isOwner ? `<td style="font-weight: 600;">${escapeHtml(rec.userName)}</td>` : '';
+        const editBtn = canEdit
+          ? `<button type="button" class="btn btn-secondary btn-sm" onclick="editAttendanceRecord('${escapeHtml(rec.id)}')">แก้ไข</button>`
+          : `<span style="font-size: 12px; color: var(--muted);">ล็อกแล้ว</span>`;
+        const delBtn = isOwner
+          ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteAttendanceRecord('${escapeHtml(rec.id)}')">ลบ</button>`
+          : '';
+
+        return `
+          <tr>
+            <td style="font-weight: 600;">${escapeHtml(formatDateOnlyThai(rec.date))}</td>
+            ${staffCell}
+            <td>${escapeHtml(rec.startTime)} น.</td>
+            <td>${rec.endTime ? escapeHtml(rec.endTime) + ' น.' : '-'}</td>
+            <td>${durationHtml}</td>
+            <td style="font-size: 12.5px; color: var(--muted);">${escapeHtml(formatDateTimeThai(rec.updatedAt))}</td>
+            <td style="text-align: right;">
+              <div style="display: inline-flex; gap: 6px; justify-content: flex-end;">
+                ${editBtn}
+                ${delBtn}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function renderAll() {
       renderInventory();
+      renderAttendance();
       renderLogs();
       renderUsers();
       updateSyncStatusUI();
